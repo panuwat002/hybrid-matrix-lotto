@@ -114,3 +114,68 @@ describe("Statistical Boost — advertised set size", () => {
     expect(advertised).toBe(boost().candidates!.length);
   });
 });
+
+describe("back-two sets move from draw to draw", () => {
+  const recent = (HISTORICAL as any[]).slice(-61);
+
+  // The pairs a punter would actually buy, by the same rule the scorecard
+  // scores: a model shipping no set plays exactly its one headline pair.
+  // Falling back to [] instead would compare empty arrays for
+  // adaptive-frequency, and no change to the engine could ever move that.
+  const coverage = (modelId: "statistical-boost" | "adaptive-frequency", i: number) => {
+    const r = calculateWithModel(
+      modelId,
+      recent[i + 1].date,
+      (HISTORICAL as any).slice(0, -60 + i),
+    );
+    return r.backTwoSet && r.backTwoSet.length > 0 ? r.backTwoSet : [r.backTwo];
+  };
+
+  it.each(["statistical-boost", "adaptive-frequency"] as const)(
+    "%s repeats the previous draw's set on under 10% of draws",
+    (modelId) => {
+      const sets = recent.slice(1).map((_d, i) => coverage(modelId, i));
+      let identical = 0;
+      for (let i = 1; i < sets.length; i++) {
+        const prev = sets[i - 1];
+        const curr = sets[i];
+        if (curr.length === prev.length && curr.every((p) => prev.includes(p))) {
+          identical++;
+        }
+      }
+      expect(sets.every((s) => s.length > 0)).toBe(true);
+      expect(identical / (sets.length - 1)).toBeLessThan(0.1);
+    },
+  );
+
+  it("statistical-boost draws on more than half the pair space across 60 draws", () => {
+    const used = new Set(
+      recent.slice(1).flatMap((_d, i) => coverage("statistical-boost", i)),
+    );
+    expect(used.size).toBeGreaterThan(50);
+  });
+
+  it("statistical-boost keeps its coverage width, so no set hit is bought with a wider net", () => {
+    const widths = recent.slice(1).map((_d, i) => coverage("statistical-boost", i).length);
+    widths.forEach((w) => expect(w).toBeLessThanOrEqual(10));
+  });
+});
+
+describe("thin archives still yield a valid set", () => {
+  it.each(["statistical-boost", "adaptive-frequency"] as const)(
+    "%s leads a non-empty deduped set with backTwo on a 3-draw archive",
+    (modelId) => {
+      const thin = [
+        { date: "01012569", firstPrize: "000077", twoDigits: "77" },
+        { date: "16012569", firstPrize: "000077", twoDigits: "77" },
+        { date: "01022569", firstPrize: "000012", twoDigits: "77" },
+      ];
+      const r = calculateWithModel(modelId, "16022569", thin as any);
+      const set = r.backTwoSet ?? [r.backTwo];
+      expect(set.length).toBeGreaterThan(0);
+      expect(set[0]).toBe(r.backTwo);
+      expect(new Set(set).size).toBe(set.length);
+      set.forEach((p) => expect(p).toMatch(/^\d{2}$/));
+    },
+  );
+});
