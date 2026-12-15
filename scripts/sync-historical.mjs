@@ -17,6 +17,7 @@
 // lib/data/historical.json and the snapshot together.
 
 import { writeFileSync, readFileSync } from "node:fs";
+import { parseDrawFile } from "./lib/parseDrawFile.mjs";
 
 const LISTING_URL =
   "https://api.github.com/repos/vicha-w/thai-lotto-archive/contents/lottonumbers";
@@ -77,30 +78,7 @@ async function listUpstreamDraws() {
 async function fetchDraw(iso) {
   const res = await fetch(`${RAW_BASE}/${iso}.txt`);
   if (!res.ok) return null;
-  const text = await res.text();
-
-  const first = text.match(/^FIRST\s+(\d{6})/m);
-  if (!first) return null;
-
-  const pick = (re, len) => {
-    const m = text.match(re);
-    if (!m) return [];
-    return m[1]
-      .trim()
-      .split(/\s+/)
-      .filter((s) => new RegExp(`^\\d{${len}}$`).test(s));
-  };
-
-  const two = text.match(/^TWO\s+(\d{2})/m);
-
-  return {
-    date: isoToBe(iso),
-    firstPrize: first[1],
-    twoDigits: two ? two[1] : undefined,
-    threeFront: pick(/^THREE_FIRST\s+([\d\s]+)/m, 3),
-    threeBack: pick(/^THREE_LAST\s+([\d\s]+)/m, 3),
-    nearFirst: pick(/^NEAR_FIRST\s+([\d\s]+)/m, 6),
-  };
+  return parseDrawFile(await res.text(), iso);
 }
 
 /** A draw we would rather skip than store half-formed. */
@@ -146,8 +124,10 @@ async function main() {
       if (problems.length > 0) {
         skipped.push(`${iso} (${problems.join(", ")})`);
       } else {
-        added.push(draw);
-        console.log(`  + ${iso} → ${draw.date}  first=${draw.firstPrize} two=${draw.twoDigits}`);
+        const { malformed, ...row } = draw;
+        added.push(row);
+        const note = malformed ? `  ! malformed upstream field(s) dropped: ${malformed.join(", ")}` : "";
+        console.log(`  + ${iso} → ${draw.date}  first=${draw.firstPrize} two=${draw.twoDigits}${note}`);
       }
     }
     await sleep(POLITE_DELAY_MS);
