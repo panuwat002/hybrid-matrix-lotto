@@ -9,14 +9,12 @@
 // draws exist, then fetches only the ones we do not already hold.
 //
 // Run: `pnpm sync` (or `node scripts/sync-historical.mjs`)
-//   --dry-run   report what would change, write nothing
-//   --since=YYYY-MM-DD  ignore upstream draws before this date (default 2016-01-01)
-//   --verify    also re-read every draw already held and report any that no
-//               longer match upstream. Off by default: one request per held
-//               draw. Reports only; exits 1 when something disagrees.
-//   --apply     with --verify, write the upstream values over the rows that
-//               disagree. Kept separate because correcting a past draw changes
-//               the scorecard that draw has already been graded against.
+// Flags are listed by `node scripts/sync-historical.mjs --help` and defined in
+// scripts/lib/parseSyncArgs.mjs. Two of them carry a warning worth repeating:
+//   --verify  costs one request per draw already held, so it is off by default.
+//   --apply   writes upstream corrections over rows the archive already holds.
+//             Kept separate from --verify because correcting a past draw
+//             changes the scorecard that draw has already been graded against.
 //
 // After a run that added draws, the hybrid-matrix golden snapshot moves
 // (S_T is computed from the whole archive): `pnpm test -u`, then commit
@@ -26,6 +24,7 @@ import { readFileSync } from "node:fs";
 import { writeJsonAtomic } from "./lib/writeJsonAtomic.mjs";
 import { parseDrawFile } from "./lib/parseDrawFile.mjs";
 import { drawDifferences } from "./lib/compareDraws.mjs";
+import { parseSyncArgs, USAGE } from "./lib/parseSyncArgs.mjs";
 
 const LISTING_URL =
   "https://api.github.com/repos/vicha-w/thai-lotto-archive/contents/lottonumbers";
@@ -34,21 +33,25 @@ const RAW_BASE =
 const OUT = "lib/data/historical.json";
 const POLITE_DELAY_MS = 80;
 
-const args = process.argv.slice(2);
-const DRY_RUN = args.includes("--dry-run");
-// Re-read draws the archive already holds. The sync keys what it holds by
-// date, so a draw upstream later corrected would otherwise be skipped forever.
-// Off by default: it costs one request per held draw.
-const VERIFY = args.includes("--verify");
-// Corrections are reported, not written, unless this is passed too: correcting
-// a past draw changes the scorecard the owner has already read.
-const APPLY = args.includes("--apply");
-const SINCE = (args.find((a) => a.startsWith("--since=")) ?? "--since=2016-01-01").slice(8);
-
-if (APPLY && !VERIFY) {
-  console.error("--apply only means something together with --verify");
+const { options, errors } = parseSyncArgs(process.argv.slice(2));
+if (errors.length > 0) {
+  for (const problem of errors) console.error(`! ${problem}`);
+  console.error(`\n${USAGE}`);
   process.exit(1);
 }
+if (options.help) {
+  console.log(USAGE);
+  process.exit(0);
+}
+
+const DRY_RUN = options.dryRun;
+// Re-read draws the archive already holds. The sync keys what it holds by
+// date, so a draw upstream later corrected would otherwise be skipped forever.
+const VERIFY = options.verify;
+// Corrections are reported, not written, unless this is passed too: correcting
+// a past draw changes the scorecard the owner has already read.
+const APPLY = options.apply;
+const SINCE = options.since;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
