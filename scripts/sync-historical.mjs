@@ -11,6 +11,12 @@
 // Run: `pnpm sync` (or `node scripts/sync-historical.mjs`)
 //   --dry-run   report what would change, write nothing
 //   --since=YYYY-MM-DD  ignore upstream draws before this date (default 2016-01-01)
+//   --verify    also re-read every draw already held and report any that no
+//               longer match upstream. Off by default: one request per held
+//               draw. Reports only; exits 1 when something disagrees.
+//   --apply     with --verify, write the upstream values over the rows that
+//               disagree. Kept separate because correcting a past draw changes
+//               the scorecard that draw has already been graded against.
 //
 // After a run that added draws, the hybrid-matrix golden snapshot moves
 // (S_T is computed from the whole archive): `pnpm test -u`, then commit
@@ -18,6 +24,7 @@
 
 import { writeFileSync, readFileSync } from "node:fs";
 import { parseDrawFile } from "./lib/parseDrawFile.mjs";
+import { drawDifferences } from "./lib/compareDraws.mjs";
 
 const LISTING_URL =
   "https://api.github.com/repos/vicha-w/thai-lotto-archive/contents/lottonumbers";
@@ -28,7 +35,19 @@ const POLITE_DELAY_MS = 80;
 
 const args = process.argv.slice(2);
 const DRY_RUN = args.includes("--dry-run");
+// Re-read draws the archive already holds. The sync keys what it holds by
+// date, so a draw upstream later corrected would otherwise be skipped forever.
+// Off by default: it costs one request per held draw.
+const VERIFY = args.includes("--verify");
+// Corrections are reported, not written, unless this is passed too: correcting
+// a past draw changes the scorecard the owner has already read.
+const APPLY = args.includes("--apply");
 const SINCE = (args.find((a) => a.startsWith("--since=")) ?? "--since=2016-01-01").slice(8);
+
+if (APPLY && !VERIFY) {
+  console.error("--apply only means something together with --verify");
+  process.exit(1);
+}
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -104,11 +123,12 @@ async function main() {
   const missing = upstream.filter((iso) => !held.has(isoToBe(iso)));
   if (missing.length === 0) {
     console.log("already in sync — nothing to fetch");
-    return;
+  } else {
+    console.log(`missing ${missing.length}: ${missing.join(" ")}`);
   }
 
-  console.log(`missing ${missing.length}: ${missing.join(" ")}`);
   if (DRY_RUN) {
+    if (VERIFY) console.log(`--verify would re-read ${existing.length} held draws`);
     console.log("--dry-run: nothing written");
     return;
   }
@@ -133,14 +153,53 @@ async function main() {
     await sleep(POLITE_DELAY_MS);
   }
 
-  if (added.length === 0) {
+  if (missing.length > 0 && added.length === 0) {
     console.log("fetched nothing usable — leaving the archive untouched");
     if (skipped.length) console.log(`skipped:\n  ${skipped.join("\n  ")}`);
     process.exitCode = 1;
     return;
   }
 
-  const merged = [...existing, ...added].sort((a, b) => sortKey(a.date) - sortKey(b.date));
+  // ── re-read the rows we already hold ──
+  const corrected = new Map();
+  if (VERIFY) {
+    console.log(`\nverifying ${existing.length} held draws against upstream...`);
+    const unreadable = [];
+    for (const row of existing) {
+      const fresh = await fetchDraw(beToIso(row.date));
+      if (!fresh) {
+        unreadable.push(row.date);
+      } else {
+        const { malformed, ...freshRow } = fresh;
+        const differences = drawDifferences(row, freshRow);
+        if (differences.length > 0) {
+          for (const d of differences) console.log(`  ~ ${d}`);
+          corrected.set(row.date, freshRow);
+        }
+      }
+      await sleep(POLITE_DELAY_MS);
+    }
+    if (unreadable.length > 0) {
+      console.log(`  ? could not re-read ${unreadable.length}: ${unreadable.join(" ")}`);
+    }
+    if (corrected.size === 0) {
+      console.log("  every held draw still matches upstream");
+    } else if (!APPLY) {
+      console.log(`\n${corrected.size} held draw(s) disagree with upstream. Nothing was written.`);
+      console.log("Re-run with --verify --apply to take the upstream values.");
+      console.log("Correcting a past draw changes the scorecard it is graded against.");
+      process.exitCode = 1;
+      return;
+    }
+  }
+
+  if (added.length === 0 && corrected.size === 0) {
+    console.log("\nnothing to write");
+    return;
+  }
+
+  const merged = [...existing.map((d) => corrected.get(d.date) ?? d), ...added]
+    .sort((a, b) => sortKey(a.date) - sortKey(b.date));
 
   // Guard against writing a file that lost draws or gained duplicates.
   const dates = merged.map((d) => d.date);
@@ -152,7 +211,7 @@ async function main() {
   }
 
   writeFileSync(OUT, JSON.stringify(merged, null, 2) + "\n", "utf8");
-  console.log(`\nwrote ${merged.length} draws to ${OUT} (+${added.length})`);
+  console.log(`\nwrote ${merged.length} draws to ${OUT} (+${added.length} added, ${corrected.size} corrected)`);
   if (skipped.length) console.log(`skipped ${skipped.length}:\n  ${skipped.join("\n  ")}`);
   console.log("\nnext: `pnpm test -u` to refresh the golden snapshot, then commit both files");
 }
