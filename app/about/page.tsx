@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import HISTORICAL from "@/lib/data/historical.json";
 import Link from "next/link";
 
 export const metadata: Metadata = {
@@ -36,11 +37,12 @@ export default function AboutPage() {
         <ul className="space-y-2 font-thai text-sm leading-relaxed text-matrix-green/85">
           <li>
             • คำนวณชุดตัวเลข 6 หลัก + เลขข้างเคียง + หน้า 3 + ท้าย 3 + ท้าย 2
-            จาก <b>วันที่เป้าหมาย</b> และ <b>สถิติผลย้อนหลัง 240 งวด</b>
+            จาก <b>วันที่เป้าหมาย</b> และ <b>สถิติผลย้อนหลัง {HISTORICAL.length} งวด</b>
           </li>
           <li>
-            • ผลลัพธ์ <b>deterministic 100%</b> — input เดียวกัน = output
-            เดียวกันเสมอ ทุกเครื่อง ทุกเวลา
+            • ผลลัพธ์ <b>deterministic</b> — วันที่เป้าหมายเดียวกันบน<b>คลังข้อมูลเดียวกัน</b>
+            ให้ผลเดียวกันเสมอทุกเครื่อง แต่ไม่ใช่ทุกเวลา: เมื่อคลังเพิ่มงวดใหม่
+            ตัวเลขของงวดเดิมจะเปลี่ยนไปด้วย เพราะ S_T คำนวณจากคลังทั้งหมด
           </li>
           <li>
             • ใช้ค่าคงที่ทางคณิตศาสตร์ (Golden Ratio φ, Pi π, Euler&apos;s e)
@@ -197,8 +199,9 @@ export default function AboutPage() {
               ตัวเลข deterministic = enumerable
             </dt>
             <dd className="text-matrix-green/75">
-              เนื่องจากสูตรให้ผลลัพธ์เดียวกันเสมอสำหรับ input เดียวกัน
-              ใครก็คำนวณล่วงหน้าทุกวันที่ที่เป็นไปได้เก็บเป็น static table
+              เนื่องจากสูตรให้ผลลัพธ์เดียวกันเสมอสำหรับ input เดียวกันบนคลังข้อมูลเดียวกัน
+              ใครก็คำนวณล่วงหน้าทุกวันที่ที่เป็นไปได้เก็บเป็น static table ได้
+              (ตารางนั้นจะล้าสมัยเมื่อคลังเพิ่มงวดใหม่)
               ไม่มี &ldquo;secret&rdquo; ในระบบ — คุณสมบัตินี้เป็นไปตาม design
               (transparency)
             </dd>

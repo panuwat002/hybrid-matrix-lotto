@@ -14,21 +14,21 @@ export function ModelSelector({ value, onChange }: Props) {
       name: "Hybrid Matrix",
       tag: "Deterministic φ³",
       subtitle: "สมการค่าคงที่สากล (Golden Ratio, π, e)",
-      desc: "สูตรหลัก คำนวณแบบสถิติผสานทฤษฎีควอนตัมคณิตศาสตร์",
+      desc: "คำนวณจากวันที่งวดกับค่าคงที่คณิตศาสตร์ ผลคงที่เมื่อคลังข้อมูลเดียวกัน",
     },
     {
       id: "adaptive-frequency" as FormulaModelId,
       name: "Adaptive Frequency",
       tag: "Tuned Frequency",
       subtitle: "สถิติความถี่ถ่วงน้ำหนักตามกาลเวลา (Time-Decay)",
-      desc: "สูตรปรับจูน เน้นคู่เลขเด่นและแนวโน้มที่ออกบ่อยย้อนหลัง",
+      desc: "จัดอันดับคู่เลขจาก 24 งวดล่าสุด แล้วเลือกจากอันดับต้นด้วยวันที่งวด",
     },
     {
       id: "statistical-boost" as FormulaModelId,
       name: "Statistical Boost",
       tag: "Ensemble ×10",
       subtitle: "Markov + Gap Pressure + Exponential Recency",
-      desc: "รวม 3 สัญญาณสถิติ สร้างเลข 10 ชุด เลือกชุดที่ดีที่สุด + ชุดเลขท้าย 2 ตัวพร้อมเลขกลับ",
+      desc: "รวม 3 สัญญาณสถิติจาก 24 งวดล่าสุด สร้างเลข 10 ชุด + ชุดเลขท้าย 2 ตัวพร้อมเลขกลับ",
     },
   ];
 

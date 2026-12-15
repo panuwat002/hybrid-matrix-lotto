@@ -13,7 +13,7 @@ import { recentPairFrequency } from "./pairFrequency";
  * model still plays one pair, so coverage, and the chance baseline it is
  * measured against, are unchanged.
  */
-const PAIR_POOL = 15;
+export const PAIR_POOL = 15;
 
 // Positional weighted frequency and pair correlation model
 export function calculateAdaptiveFrequency(
