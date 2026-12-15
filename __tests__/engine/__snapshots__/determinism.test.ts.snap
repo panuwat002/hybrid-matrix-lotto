@@ -3,20 +3,20 @@
 exports[`determinism (golden snapshot) > full snapshot for 16082569 stays stable 1`] = `
 {
   "adjacent": [
-    "129445",
-    "129447",
+    "026513",
+    "026515",
   ],
   "backThree": [
-    "855",
-    "576",
+    "716",
+    "572",
   ],
-  "backTwo": "65",
-  "firstPrize": "129446",
+  "backTwo": "82",
+  "firstPrize": "026514",
   "frontThree": [
-    "404",
-    "360",
+    "580",
+    "225",
   ],
   "targetDate": "16082569",
-  "tensionScore": 89.7,
+  "tensionScore": 87.9,
 }
 `;
