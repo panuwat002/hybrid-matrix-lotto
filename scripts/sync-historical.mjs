@@ -22,7 +22,8 @@
 // (S_T is computed from the whole archive): `pnpm test -u`, then commit
 // lib/data/historical.json and the snapshot together.
 
-import { writeFileSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
+import { writeJsonAtomic } from "./lib/writeJsonAtomic.mjs";
 import { parseDrawFile } from "./lib/parseDrawFile.mjs";
 import { drawDifferences } from "./lib/compareDraws.mjs";
 
@@ -210,7 +211,7 @@ async function main() {
     throw new Error("merge lost rows — refusing to write");
   }
 
-  writeFileSync(OUT, JSON.stringify(merged, null, 2) + "\n", "utf8");
+  writeJsonAtomic(OUT, merged);
   console.log(`\nwrote ${merged.length} draws to ${OUT} (+${added.length} added, ${corrected.size} corrected)`);
   if (skipped.length) console.log(`skipped ${skipped.length}:\n  ${skipped.join("\n  ")}`);
   console.log("\nnext: `pnpm test -u` to refresh the golden snapshot, then commit both files");
