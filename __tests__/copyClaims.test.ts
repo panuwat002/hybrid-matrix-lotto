@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { AVAILABLE_MODELS } from "@/lib/engine/models";
+import { PAIR_WINDOW_DRAWS } from "@/lib/engine/models/pairFrequency";
 
 /**
  * Claims the site must not make, because its own backtest does not support
@@ -40,4 +42,25 @@ describe("site copy makes no claim the backtest cannot support", () => {
       expect(offenders).toEqual([]);
     });
   }
+});
+
+describe("frequency models describe the window they actually use", () => {
+  it.each(["adaptive-frequency", "statistical-boost"] as const)(
+    "%s names the draw window in its description",
+    (id) => {
+      const info = AVAILABLE_MODELS.find((m) => m.id === id)!;
+      expect(info.description).toContain(String(PAIR_WINDOW_DRAWS));
+    },
+  );
+
+  it.each(["adaptive-frequency", "statistical-boost"] as const)(
+    "%s claims no accuracy in its description or badge",
+    (id) => {
+      const info = AVAILABLE_MODELS.find((m) => m.id === id)!;
+      for (const phrase of ["แม่น", "โอกาส", "ทำนาย"]) {
+        expect(info.description).not.toContain(phrase);
+        expect(info.badge).not.toContain(phrase);
+      }
+    },
+  );
 });
