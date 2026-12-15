@@ -1,5 +1,6 @@
 import "server-only";
 import type { DrawDate, HistoricalDraw, MatrixResult } from "@/lib/types";
+import { recentPairFrequency } from "./pairFrequency";
 
 const N_CANDIDATES = 10;
 
@@ -166,23 +167,12 @@ export function calculateStatisticalBoost(
   const low = String((pNum - 1 + 1_000_000) % 1_000_000).padStart(6, "0");
   const high = String((pNum + 1) % 1_000_000).padStart(6, "0");
 
-  // ── 9. Back-2 from pair frequency with exponential recency ──
-  const pairFreq = new Map<string, number>();
-  draws.forEach((draw, idx) => {
-    const recency = Math.exp(((idx - total + 1) / total) * 3) + 0.1;
-    const pEnd = draw.firstPrize.slice(-2);
-    pairFreq.set(pEnd, (pairFreq.get(pEnd) ?? 0) + recency);
-    if (draw.twoDigits && draw.twoDigits.length === 2) {
-      pairFreq.set(
-        draw.twoDigits,
-        (pairFreq.get(draw.twoDigits) ?? 0) + recency * 2.0,
-      );
-    }
-  });
-
-  const sortedPairs = Array.from(pairFreq.entries()).sort(
-    (a, b) => b[1] - a[1],
-  );
+  // ── 9. Back-2 from pair frequency over the recent window ──
+  // Counting over the whole archive behind a flat weight floor froze this
+  // ranking: the set came back identical to the previous draw on 53% of draws.
+  const sortedPairs = Array.from(
+    recentPairFrequency(draws, 2.0).entries(),
+  ).sort((a, b) => b[1] - a[1]);
 
   const ranked = sortedPairs
     .slice(0, N_BACK_TWO_RANKED)

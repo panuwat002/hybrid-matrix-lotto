@@ -36,7 +36,7 @@ export default function LandingPage() {
       {step === "hero" && (
         <section className="mx-auto max-w-2xl text-center">
           <p className="mb-6 font-thai text-matrix-green/80">
-            จาก 1,000,000 ความเป็นไปได้ ระบบจัดลำดับด้วยสถิติจริง 245 งวด
+            จาก 1,000,000 ความเป็นไปได้ ระบบจัดลำดับด้วยสถิติผลออกจริงทั้งคลัง
             เหลือชุดที่อธิบายที่มาได้
           </p>
 

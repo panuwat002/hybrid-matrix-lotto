@@ -57,7 +57,8 @@ for the full design (Phase 1–3 formulas, isolation rules, Q1–Q3 decisions).
 
 ## Determinism
 
-Input `targetDate` เดียวกัน → output ตัวเลขเดียวกันเสมอ ตรวจสอบได้ด้วย
+Input `targetDate` เดียวกัน บน**คลังข้อมูลเดียวกัน** → output ตัวเลขเดียวกันเสมอ
+ตรวจสอบได้ด้วย
 `__tests__/engine/determinism.test.ts` (golden snapshot 5 dates)
 
 ## Security

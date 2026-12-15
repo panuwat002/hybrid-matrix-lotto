@@ -1,6 +1,19 @@
 import "server-only";
 import Decimal from "decimal.js";
 import type { DrawDate, HistoricalDraw, MatrixResult } from "@/lib/types";
+import { recentPairFrequency } from "./pairFrequency";
+
+/**
+ * How many top-ranked pairs the date-seeded index may land on.
+ *
+ * This model plays exactly one pair, so the pool size sets a hard floor on how
+ * often two draws in a row buy the same pair: roughly 1/pool. At the old pool
+ * of 5 that floor was 20%, which no amount of reweighting the ranking could
+ * cross. Widening the pool widens only what the index chooses *from* — the
+ * model still plays one pair, so coverage, and the chance baseline it is
+ * measured against, are unchanged.
+ */
+export const PAIR_POOL = 15;
 
 // Positional weighted frequency and pair correlation model
 export function calculateAdaptiveFrequency(
@@ -15,7 +28,6 @@ export function calculateAdaptiveFrequency(
   // Recent draws have higher weights (exponential recency decay)
   const digitScores = new Array(10).fill(0);
   const positionalScores: number[][] = Array.from({ length: 6 }, () => new Array(10).fill(0));
-  const pairFreq = new Map<string, number>();
 
   const total = draws.length;
   draws.forEach((draw, idx) => {
@@ -29,14 +41,6 @@ export function calculateAdaptiveFrequency(
         digitScores[d] += recencyWeight;
         positionalScores[pos][d] += recencyWeight;
       }
-    }
-
-    // Pair frequency for 2-digit (both from firstPrize end and twoDigits if present)
-    const pEnd = draw.firstPrize.slice(-2);
-    pairFreq.set(pEnd, (pairFreq.get(pEnd) ?? 0) + recencyWeight);
-
-    if (draw.twoDigits && draw.twoDigits.length === 2) {
-      pairFreq.set(draw.twoDigits, (pairFreq.get(draw.twoDigits) ?? 0) + recencyWeight * 1.5);
     }
   });
 
@@ -80,11 +84,13 @@ export function calculateAdaptiveFrequency(
   const low = String((pNum - 1 + 1_000_000) % 1_000_000).padStart(6, "0");
   const high = String((pNum + 1) % 1_000_000).padStart(6, "0");
 
-  // 4. Select top 2-digit
-  // Sort pairs by frequency desc
-  const sortedPairs = Array.from(pairFreq.entries()).sort((a, b) => b[1] - a[1]);
+  // 4. Select top 2-digit, ranked over the recent window only. Accumulating
+  // over the whole archive pinned the top pairs in place for years at a time.
+  const sortedPairs = Array.from(recentPairFrequency(draws, 1.5).entries()).sort(
+    (a, b) => b[1] - a[1],
+  );
   // Choose top pair with small deterministic perturbation
-  const pairIndex = Math.floor(rand() * Math.min(5, sortedPairs.length));
+  const pairIndex = Math.floor(rand() * Math.min(PAIR_POOL, sortedPairs.length));
   const backTwo = sortedPairs[pairIndex] ? sortedPairs[pairIndex][0] : firstPrize.slice(-2);
 
   // 5. Select Front 3 and Back 3

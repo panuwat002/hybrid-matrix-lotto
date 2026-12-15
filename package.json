@@ -14,7 +14,8 @@
     "record": "node scripts/record-prediction.mjs",
     "audit": "pnpm audit --prod",
     "audit:full": "pnpm audit",
-    "outdated": "pnpm outdated"
+    "outdated": "pnpm outdated",
+    "sync": "node scripts/sync-historical.mjs"
   },
   "dependencies": {
     "@upstash/redis": "^1.38.2",

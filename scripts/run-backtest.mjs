@@ -16,6 +16,28 @@ function pad(n, len) {
   return n.toString().padStart(len, "0");
 }
 
+// Mirrors lib/engine/models/pairFrequency.ts. This script deliberately imports
+// nothing from lib/, so the window logic and its constants are repeated here;
+// they must move together.
+const PAIR_WINDOW_DRAWS = 24;
+const PAIR_DECAY_DRAWS = 8;
+const ADAPTIVE_PAIR_POOL = 15;
+
+function recentPairFrequency(draws, twoDigitsWeight) {
+  const win = draws.slice(-PAIR_WINDOW_DRAWS);
+  const freq = new Map();
+  const add = (pair, weight) => {
+    if (pair === undefined || !/^\d{2}$/.test(pair)) return;
+    freq.set(pair, (freq.get(pair) ?? 0) + weight);
+  };
+  win.forEach((draw, i) => {
+    const weight = Math.exp((i - win.length + 1) / PAIR_DECAY_DRAWS);
+    add(draw.firstPrize.slice(-2), weight);
+    add(draw.twoDigits, twoDigitsWeight * weight);
+  });
+  return freq;
+}
+
 function computeStatisticalTension(draws) {
   const DIGITS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
   const freq = new Map(DIGITS.map((d) => [d, 0]));
@@ -85,7 +107,6 @@ function runHybridMatrix(targetDate, draws) {
 function runAdaptiveFrequency(targetDate, draws) {
   const digitScores = new Array(10).fill(0);
   const positionalScores = Array.from({ length: 6 }, () => new Array(10).fill(0));
-  const pairFreq = new Map();
 
   const total = draws.length;
   draws.forEach((draw, idx) => {
@@ -96,12 +117,6 @@ function runAdaptiveFrequency(targetDate, draws) {
         digitScores[d] += recencyWeight;
         positionalScores[pos][d] += recencyWeight;
       }
-    }
-
-    const pEnd = draw.firstPrize.slice(-2);
-    pairFreq.set(pEnd, (pairFreq.get(pEnd) ?? 0) + recencyWeight);
-    if (draw.twoDigits && draw.twoDigits.length === 2) {
-      pairFreq.set(draw.twoDigits, (pairFreq.get(draw.twoDigits) ?? 0) + recencyWeight * 1.5);
     }
   });
 
@@ -138,8 +153,10 @@ function runAdaptiveFrequency(targetDate, draws) {
   const low = String((pNum - 1 + 1_000_000) % 1_000_000).padStart(6, "0");
   const high = String((pNum + 1) % 1_000_000).padStart(6, "0");
 
-  const sortedPairs = Array.from(pairFreq.entries()).sort((a, b) => b[1] - a[1]);
-  const pairIndex = Math.floor(rand() * Math.min(5, sortedPairs.length));
+  const sortedPairs = Array.from(recentPairFrequency(draws, 1.5).entries()).sort(
+    (a, b) => b[1] - a[1],
+  );
+  const pairIndex = Math.floor(rand() * Math.min(ADAPTIVE_PAIR_POOL, sortedPairs.length));
   const backTwo = sortedPairs[pairIndex] ? sortedPairs[pairIndex][0] : firstPrize.slice(-2);
 
   const front1 = `${selectDigitForPos(0)}${selectDigitForPos(1)}${selectDigitForPos(2)}`;
@@ -265,17 +282,10 @@ function runStatisticalBoost(targetDate, draws) {
   const low = String((pNum - 1 + 1_000_000) % 1_000_000).padStart(6, "0");
   const high = String((pNum + 1) % 1_000_000).padStart(6, "0");
 
-  // Pair frequency for back-2
-  const pairFreq = new Map();
-  draws.forEach((draw, idx) => {
-    const recency = Math.exp(((idx - total + 1) / total) * 3) + 0.1;
-    const pEnd = draw.firstPrize.slice(-2);
-    pairFreq.set(pEnd, (pairFreq.get(pEnd) ?? 0) + recency);
-    if (draw.twoDigits && draw.twoDigits.length === 2) {
-      pairFreq.set(draw.twoDigits, (pairFreq.get(draw.twoDigits) ?? 0) + recency * 2.0);
-    }
-  });
-  const sortedPairs = Array.from(pairFreq.entries()).sort((a, b) => b[1] - a[1]);
+  // Pair frequency for back-2, over the recent window only
+  const sortedPairs = Array.from(recentPairFrequency(draws, 2.0).entries()).sort(
+    (a, b) => b[1] - a[1],
+  );
   const ranked = sortedPairs.slice(0, N_BACK_TWO_RANKED).map(([pair]) => pair);
   if (ranked.length === 0) ranked.push(firstPrize.slice(-2));
 
@@ -464,7 +474,7 @@ function main() {
   console.log("   → ตัวเลขนั้นคือ 'เส้นฐานสุ่มล้วน' ใต้แถว — ถ้าไม่ชนะเส้นนี้ชัดๆ");
   console.log("     แปลว่าได้มาจากการแทงกว้างขึ้น ไม่ใช่จากสูตรที่แม่นขึ้น");
   console.log("3. รางวัลที่ 1 ตรงเป๊ะ 6 หลัก คือ 1/1,000,000 ต่อชุด และแต่ละงวดเป็นอิสระต่อกัน");
-  console.log("   → ยิง 10 ชุด × 215 งวด = 2,150 ใบ ค่าคาดหวังที่จะเข้า ≈ 0.002 ครั้ง");
+  console.log(`   → ยิง 10 ชุด × ${N} งวด = ${(10 * N).toLocaleString()} ใบ ค่าคาดหวังที่จะเข้า ≈ ${((10 * N) / 1e6).toFixed(3)} ครั้ง`);
   console.log("   → แถว 'รางวัลที่1' ที่เป็น 0.00% จึงเป็นผลตามทฤษฎี ไม่ใช่จุดที่จูนให้ดีขึ้นได้");
   console.log("================================================================================\n");
 }

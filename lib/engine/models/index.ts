@@ -15,13 +15,13 @@ export const AVAILABLE_MODELS: ModelInfo[] = [
   {
     id: "adaptive-frequency",
     name: "Adaptive Frequency (สูตรสถิติปรับจูน)",
-    description: "โมเดลความถี่ถ่วงน้ำหนักตามกาลเวลา (Time-Decay Recency) และความน่าจะเป็นของคู่ตัวเลข",
+    description: "จัดอันดับคู่ตัวเลขจาก 24 งวดล่าสุด (Time-Decay Recency) ร่วมกับความถี่ถ่วงน้ำหนักรายตำแหน่งจากคลังทั้งหมด",
     badge: "Tuned Frequency",
   },
   {
     id: "statistical-boost",
     name: "Statistical Boost (สูตรรวมสัญญาณสถิติ)",
-    description: "Ensemble 3 สัญญาณ: Markov Transition + Gap Pressure + Exponential Recency พร้อมชุดผู้ท้าชิงอีก 9 ชุด และชุดเลขท้าย 2 ตัวพร้อมเลขกลับ",
+    description: "Ensemble 3 สัญญาณ: Markov Transition + Gap Pressure + Exponential Recency โดยจัดอันดับคู่ตัวเลขจาก 24 งวดล่าสุด พร้อมชุดผู้ท้าชิงอีก 9 ชุด และชุดเลขท้าย 2 ตัวพร้อมเลขกลับ",
     badge: "Ensemble ×10",
   },
 ];

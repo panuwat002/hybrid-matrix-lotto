@@ -38,7 +38,7 @@ export function CandidateNumbers({ candidates }: Props) {
         </p>
         <p className="mb-3 font-thai text-[11px] leading-relaxed text-amber-300/40">
           โอกาสถูกรางวัลที่ 1 ของทั้ง {candidates.length + 1} ชุดรวมกัน ={" "}
-          {candidates.length + 1} ใน 1,000,000 — แบ็คเทสต์ย้อนหลัง 215 งวด เข้า 0
+          {candidates.length + 1} ใน 1,000,000 — แบ็คเทสต์ย้อนหลังทุกงวดในคลัง เข้า 0
           ครั้ง การเพิ่มจำนวนชุดไม่ได้ทำให้สูตรแม่นขึ้น แค่ซื้อกว้างขึ้นเท่านั้นครับ
         </p>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
